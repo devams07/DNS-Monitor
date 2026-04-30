@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DNS Traffic Monitor</title>
+
+    <style>
+        :root {
+            --bg: #0b1020;
+            --panel: #151d2f;
+            --panel-2: #1c263b;
+            --line: #2d3a55;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --cyan: #22d3ee;
+            --green: #22c55e;
+            --red: #ef4444;
+            --yellow: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        .page {
+            width: min(1500px, calc(100% - 32px));
+            margin: 0 auto;
+            padding: 28px 0 40px;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            margin-bottom: 22px;
+        }
+
+        .title h1 {
+            margin: 0;
+            font-size: 32px;
+            line-height: 1.1;
+        }
+
+        .title p {
+            margin: 8px 0 0;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .live-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            padding: 9px 14px;
+            background: var(--panel);
+            color: var(--muted);
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .live-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 14px var(--green);
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .stat {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .stat span {
+            display: block;
+            color: var(--muted);
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .stat strong {
+            display: block;
+            font-size: 30px;
+            line-height: 1;
+        }
+
+        .stat.alert-count strong {
+            color: var(--red);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1.6fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 16px;
+            min-width: 0;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .panel h2 {
+            margin: 0;
+            font-size: 17px;
+        }
+
+        .panel-header span {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .chart-box {
+            height: 320px;
+            position: relative;
+        }
+
+        .small-chart {
+            height: 260px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 760px;
+        }
+
+        th, td {
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--line);
+            text-align: left;
+            font-size: 14px;
+        }
+
+        th {
+            color: var(--muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0;
+            background: var(--panel-2);
+        }
+
+        tbody tr:hover {
+            background: rgba(34, 211, 238, 0.08);
+        }
+
+        .badge {
+            display: inline-block;
+            min-width: 74px;
+            text-align: center;
+            border-radius: 999px;
+            padding: 5px 9px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .badge-normal {
+            color: #bbf7d0;
+            background: rgba(34, 197, 94, 0.16);
+        }
+
+        .badge-alert {
+            color: #fecaca;
+            background: rgba(239, 68, 68, 0.18);
+            animation: blink 1s infinite;
+        }
+
+        .empty {
+            color: var(--muted);
+            text-align: center;
+            padding: 26px;
+        }
+
+        .alert {
+            color: var(--red);
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0.35; }
+        }
+
+        @media (max-width: 980px) {
+            .stats,
+            .grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .page {
+                width: min(100% - 20px, 1500px);
+                padding-top: 20px;
+            }
+
+            .stats,
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            .title h1 {
+                font-size: 26px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="page">
+        <header class="topbar">
+            <div class="title">
+                <h1>DNS Traffic Monitor</h1>
+                <p>Live DNS request monitoring, alert detection, and traffic analytics.</p>
+            </div>
+            <div class="live-pill"><span class="live-dot"></span><span id="lastUpdated">Waiting for data</span></div>
+        </header>
+
+        <section class="stats">
+            <div class="stat">
+                <span>Total Requests</span>
+                <strong id="totalRequests">0</strong>
+            </div>
+            <div class="stat alert-count">
+                <span>Alerts</span>
+                <strong id="alertCount">0</strong>
+            </div>
+            <div class="stat">
+                <span>Normal</span>
+                <strong id="normalCount">0</strong>
+            </div>
+            <div class="stat">
+                <span>Unique Domains</span>
+                <strong id="uniqueDomains">0</strong>
+            </div>
+        </section>
+
+        <section class="grid">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Requests Over Time</h2>
+                    <span>Last 30 time buckets</span>
+                </div>
+                <div class="chart-box">
+                    <canvas id="trafficChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Status Mix</h2>
+                    <span>All captured rows</span>
+                </div>
+                <div class="chart-box small-chart">
+                    <canvas id="statusChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section class="grid">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Top Domains</h2>
+                    <span>Most frequent DNS queries</span>
+                </div>
+                <div class="chart-box small-chart">
+                    <canvas id="domainChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Countries</h2>
+                    <span>IP lookup results</span>
+                </div>
+                <div class="chart-box small-chart">
+                    <canvas id="countryChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Latest DNS Events</h2>
+                <span>Auto refreshes every 2 seconds</span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Domain</th>
+                            <th>Status</th>
+                            <th>IP</th>
+                            <th>Country</th>
+                        </tr>
+                    </thead>
+                    <tbody id="eventsBody">
+                        <tr>
+                            <td colspan="5" class="empty">No DNS events yet. Visit a website to generate traffic.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        let trafficChart;
+        let statusChart;
+        let domainChart;
+        let countryChart;
+
+        Chart.defaults.color = "#94a3b8";
+        Chart.defaults.borderColor = "rgba(148, 163, 184, 0.15)";
+        Chart.defaults.font.family = "Arial, Helvetica, sans-serif";
+
+        function escapeHtml(value) {
+            return String(value ?? "")
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#039;");
+        }
+
+        function isAlert(status) {
+            return String(status || "").match(/ALERT|Malicious|Suspicious/i);
+        }
+
+        function setText(id, value) {
+            document.getElementById(id).textContent = value;
+        }
+
+        function makeChart(id, type, labels, values, options = {}) {
+            const ctx = document.getElementById(id).getContext("2d");
+            return new Chart(ctx, {
+                type,
+                data: {
+                    labels,
+                    datasets: [{
+                        label: options.label || "Count",
+                        data: values,
+                        borderColor: options.borderColor || "#22d3ee",
+                        backgroundColor: options.backgroundColor || "rgba(34, 211, 238, 0.18)",
+                        tension: 0.35,
+                        fill: options.fill ?? true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: options.indexAxis || "x",
+                    plugins: {
+                        legend: { display: options.legend ?? true }
+                    },
+                    scales: options.scales ?? {
+                        x: { grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { precision: 0 } }
+                    }
+                }
+            });
+        }
+
+        function updateChart(chart, labels, values) {
+            chart.data.labels = labels;
+            chart.data.datasets[0].data = values;
+            chart.update();
+        }
+
+        function renderRows(rows) {
+            const body = document.getElementById("eventsBody");
+
+            if (!rows.length) {
+                body.innerHTML = `<tr><td colspan="5" class="empty">No DNS events yet. Visit a website to generate traffic.</td></tr>`;
+                return;
+            }
+
+            body.innerHTML = rows.slice().reverse().map(row => {
+                const status = row[2] || "Normal";
+                const cls = isAlert(status) ? "alert" : "";
+                const badge = isAlert(status) ? "badge badge-alert" : "badge badge-normal";
+
+                return `
+                    <tr class="${cls}">
+                        <td>${escapeHtml(row[0])}</td>
+                        <td>${escapeHtml(row[1])}</td>
+                        <td><span class="${badge}">${escapeHtml(status)}</span></td>
+                        <td>${escapeHtml(row[3] || "Unknown")}</td>
+                        <td>${escapeHtml(row[4] || "Unknown")}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        async function fetchData() {
+            const res = await fetch("/data");
+            const data = await res.json();
+            const summary = data.summary || {};
+
+            setText("totalRequests", summary.total || 0);
+            setText("alertCount", summary.alerts || 0);
+            setText("normalCount", summary.normal || 0);
+            setText("uniqueDomains", summary.unique_domains || 0);
+            setText("lastUpdated", `Live • ${new Date().toLocaleTimeString()}`);
+
+            renderRows(data.rows || []);
+
+            if (!trafficChart) {
+                trafficChart = makeChart("trafficChart", "line", data.time || [], data.count || [], {
+                    label: "DNS Requests",
+                    borderColor: "#22d3ee",
+                    backgroundColor: "rgba(34, 211, 238, 0.14)"
+                });
+
+                statusChart = makeChart("statusChart", "doughnut", data.status_labels || [], data.status_values || [], {
+                    label: "Status",
+                    backgroundColor: ["#22c55e", "#ef4444", "#f59e0b", "#38bdf8", "#a78bfa"],
+                    scales: {},
+                    legend: true,
+                    fill: false
+                });
+
+                domainChart = makeChart("domainChart", "bar", data.top_domain_labels || [], data.top_domain_values || [], {
+                    label: "Requests",
+                    backgroundColor: "rgba(34, 211, 238, 0.65)",
+                    borderColor: "#22d3ee",
+                    indexAxis: "y"
+                });
+
+                countryChart = makeChart("countryChart", "bar", data.country_labels || [], data.country_values || [], {
+                    label: "Requests",
+                    backgroundColor: "rgba(34, 197, 94, 0.65)",
+                    borderColor: "#22c55e"
+                });
+            } else {
+                updateChart(trafficChart, data.time || [], data.count || []);
+                updateChart(statusChart, data.status_labels || [], data.status_values || []);
+                updateChart(domainChart, data.top_domain_labels || [], data.top_domain_values || []);
+                updateChart(countryChart, data.country_labels || [], data.country_values || []);
+            }
+        }
+
+        fetchData();
+        setInterval(fetchData, 2000);
+    </script>
+</body>
+</html>
