@@ -95,8 +95,8 @@ The system uses rule-based detection with custom wordlists:
 ## ⚙️ Installation
 
 ```bash
-git clone <your-repo-link>
-cd "DNS Traffic Monitoring & Analysis"
+git clone https://github.com/devams07/DNS-Monitor.git
+cd DNS-Monitor
 pip install -r requirements.txt
 ```
 
